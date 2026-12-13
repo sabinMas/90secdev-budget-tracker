@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Tracker</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --income: #22c55e;
+    --expense: #ef4444;
+    --accent: #6366f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: .9rem; }
+
+  .balance-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .balance-label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; }
+  .balance-value { font-size: 2.4rem; font-weight: 700; margin: 4px 0; }
+  .totals { display: flex; justify-content: center; gap: 28px; font-size: .9rem; }
+  .totals .in { color: var(--income); }
+  .totals .out { color: var(--expense); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 14px; }
+
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  form .full { grid-column: 1 / -1; }
+  input, select, button {
+    font: inherit;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--text);
+    width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .seg { display: flex; gap: 8px; }
+  .seg label {
+    flex: 1; text-align: center; padding: 10px; border-radius: 9px;
+    border: 1px solid var(--border); cursor: pointer; user-select: none;
+  }
+  .seg input { display: none; }
+  .seg label.active-in { background: rgba(34,197,94,.15); border-color: var(--income); color: var(--income); }
+  .seg label.active-out { background: rgba(239,68,68,.15); border-color: var(--expense); color: var(--expense); }
+  button.add {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    font-weight: 600; cursor: pointer;
+  }
+  button.add:hover { filter: brightness(1.1); }
+
+  .bars { display: flex; flex-direction: column; gap: 14px; }
+  .bar-row .bar-head { display: flex; justify-content: space-between; font-size: .88rem; margin-bottom: 4px; gap: 10px; }
+  .bar-row .bar-head .meta { color: var(--muted); }
+  .bar-row.over .bar-head .meta { color: var(--expense); font-weight: 600; }
+  .bar-track { height: 10px; background: #0f172a; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--expense); border-radius: 6px; transition: width .3s; }
+  .bar-row.over .bar-fill { background: #f59e0b; }
+  .bar-row.over.exceeded .bar-fill { background: var(--expense); }
+
+  .warn-banner {
+    background: rgba(239,68,68,.12);
+    border: 1px solid var(--expense);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    color: #fecaca;
+    font-size: .9rem;
+  }
+  .warn-banner strong { color: var(--expense); }
+  .warn-banner ul { margin: 6px 0 0; padding-left: 20px; }
+
+  .limits-list { list-style: none; margin: 14px 0 0; padding: 0; }
+  .limits-list li {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .9rem;
+  }
+  .limits-list li:last-child { border-bottom: none; }
+  .limits-list .lim-cat { font-weight: 500; }
+  .limits-list .lim-amt { color: var(--muted); }
+  .limits-empty { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+
+  ul.entries { list-style: none; margin: 0; padding: 0; }
+  ul.entries li {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  ul.entries li:last-child { border-bottom: none; }
+  .ent-left .desc { font-weight: 500; }
+  .ent-left .cat { color: var(--muted); font-size: .8rem; }
+  .ent-right { display: flex; align-items: center; gap: 12px; }
+  .amt.in { color: var(--income); }
+  .amt.out { color: var(--expense); }
+  .del {
+    background: transparent; border: none; color: var(--muted);
+    cursor: pointer; font-size: 1.1rem; width: auto; padding: 4px 6px;
+  }
+  .del:hover { color: var(--expense); }
+  .empty { color: var(--muted); text-align: center; padding: 16px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Budget Tracker</h1>
+  <p class="sub">Track income and expenses — saved in your browser.</p>
+
+  <div class="balance-card">
+    <div class="balance-label">Balance</div>
+    <div class="balance-value" id="balance">$0.00</div>
+    <div class="totals">
+      <span class="in">Income: <span id="totalIn">$0.00</span></span>
+      <span class="out">Expenses: <span id="totalOut">$0.00</span></span>
+    </div>
+  </div>
+
+  <div class="warn-banner" id="warnBanner" style="display:none"></div>
+
+  <div class="card">
+    <h2>Add entry</h2>
+    <form id="entryForm">
+      <div class="full seg">
+        <label id="lblIn"><input type="radio" name="type" value="income">Income</label>
+        <label id="lblOut"><input type="radio" name="type" value="expense" checked>Expense</label>
+      </div>
+      <input class="full" id="desc" type="text" placeholder="Description" required>
+      <input id="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required>
+      <input id="category" type="text" list="catList" placeholder="Category" required>
+      <datalist id="catList">
+        <option value="Food"></option>
+        <option value="Rent"></option>
+        <option value="Transport"></option>
+        <option value="Utilities"></option>
+        <option value="Entertainment"></option>
+        <option value="Salary"></option>
+        <option value="Other"></option>
+      </datalist>
+      <button class="add full" type="submit">Add</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Monthly limits</h2>
+    <form id="limitForm">
+      <input id="limCategory" type="text" list="catList" placeholder="Category" required>
+      <input id="limAmount" type="number" step="0.01" min="0" placeholder="Monthly limit" required>
+      <button class="add full" type="submit">Set limit</button>
+    </form>
+    <ul class="limits-list" id="limitsList"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Spending by category <span style="color:var(--muted);font-weight:400;font-size:.85rem">(this month)</span></h2>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="card">
+    <h2>Entries</h2>
+    <ul class="entries" id="entries"></ul>
+  </div>
+</div>
+
+<script>
+  const STORE_KEY = "budget-tracker-entries";
+  const LIMITS_KEY = "budget-tracker-limits";
+  let entries = load();
+  let limits = loadLimits();
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
+  const monthKey = (d) => { const x = new Date(d); return x.getFullYear() + "-" + x.getMonth(); };
+  const thisMonth = monthKey(Date.now());
+
+  function load() {
+    let list;
+    try { list = JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+    catch { return []; }
+    // Migrate entries saved before dates existed.
+    let changed = false;
+    list.forEach(e => { if (!e.date) { e.date = new Date().toISOString(); changed = true; } });
+    if (changed) localStorage.setItem(STORE_KEY, JSON.stringify(list));
+    return list;
+  }
+  function loadLimits() {
+    try { return JSON.parse(localStorage.getItem(LIMITS_KEY)) || {}; }
+    catch { return {}; }
+  }
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(entries));
+  }
+  function saveLimits() {
+    localStorage.setItem(LIMITS_KEY, JSON.stringify(limits));
+  }
+
+  // Segmented control styling
+  const typeRadios = document.querySelectorAll('input[name="type"]');
+  function paintSeg() {
+    const val = document.querySelector('input[name="type"]:checked').value;
+    $("lblIn").className = val === "income" ? "active-in" : "";
+    $("lblOut").className = val === "expense" ? "active-out" : "";
+  }
+  typeRadios.forEach(r => r.addEventListener("change", paintSeg));
+  paintSeg();
+
+  $("entryForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const amount = parseFloat($("amount").value);
+    if (!(amount > 0)) return;
+    entries.push({
+      id: Date.now(),
+      type: document.querySelector('input[name="type"]:checked').value,
+      desc: $("desc").value.trim(),
+      category: $("category").value.trim() || "Other",
+      amount: amount,
+      date: new Date().toISOString()
+    });
+    save();
+    e.target.reset();
+    paintSeg();
+    render();
+    $("desc").focus();
+  });
+
+  $("limitForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const cat = $("limCategory").value.trim();
+    const amt = parseFloat($("limAmount").value);
+    if (!cat || !(amt >= 0)) return;
+    if (amt === 0) delete limits[cat];
+    else limits[cat] = amt;
+    saveLimits();
+    e.target.reset();
+    render();
+  });
+
+  function remove(id) {
+    entries = entries.filter(x => x.id !== id);
+    save();
+    render();
+  }
+
+  function removeLimit(cat) {
+    delete limits[cat];
+    saveLimits();
+    render();
+  }
+
+  $("limitsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-cat]");
+    if (btn) removeLimit(btn.dataset.cat);
+  });
+
+  function render() {
+    const income = entries.filter(e => e.type === "income").reduce((s, e) => s + e.amount, 0);
+    const expense = entries.filter(e => e.type === "expense").reduce((s, e) => s + e.amount, 0);
+    $("balance").textContent = fmt(income - expense);
+    $("totalIn").textContent = fmt(income);
+    $("totalOut").textContent = fmt(expense);
+
+    // Category spending for the current month (expenses only)
+    const byCat = {};
+    entries.filter(e => e.type === "expense" && monthKey(e.date) === thisMonth)
+      .forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + e.amount; });
+
+    // Include categories that have a limit but no spending yet.
+    Object.keys(limits).forEach(cat => { if (!(cat in byCat)) byCat[cat] = 0; });
+
+    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const max = Math.max(...cats.map(c => c[1]), 0);
+    const bars = $("bars");
+    bars.innerHTML = cats.length
+      ? cats.map(([cat, amt]) => {
+          const limit = limits[cat];
+          const hasLimit = typeof limit === "number";
+          const over = hasLimit && amt > limit;
+          const near = hasLimit && !over && amt >= limit * 0.9;
+          // Scale bars against each category's own limit when set, else the largest spend.
+          const pct = hasLimit
+            ? Math.min(100, limit > 0 ? (amt / limit * 100) : (amt > 0 ? 100 : 0))
+            : (max ? (amt / max * 100) : 0);
+          const meta = hasLimit
+            ? `${fmt(amt)} / ${fmt(limit)}` + (over ? " ⚠ over" : near ? " • near limit" : "")
+            : fmt(amt);
+          const cls = "bar-row" + (over || near ? " over" : "") + (over ? " exceeded" : "");
+          return `
+            <div class="${cls}">
+              <div class="bar-head"><span>${esc(cat)}</span><span class="meta">${meta}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>`;
+        }).join("")
+      : `<div class="empty">No expenses this month.</div>`;
+
+    // Over-budget warning banner
+    const overs = cats
+      .filter(([cat, amt]) => typeof limits[cat] === "number" && amt > limits[cat])
+      .map(([cat, amt]) => `<li><strong>${esc(cat)}</strong>: ${fmt(amt)} spent of ${fmt(limits[cat])} limit (over by ${fmt(amt - limits[cat])})</li>`);
+    const banner = $("warnBanner");
+    if (overs.length) {
+      banner.style.display = "";
+      banner.innerHTML = `<strong>Over budget this month:</strong><ul>${overs.join("")}</ul>`;
+    } else {
+      banner.style.display = "none";
+      banner.innerHTML = "";
+    }
+
+    // Limits list
+    const limitKeys = Object.keys(limits).sort();
+    const ll = $("limitsList");
+    ll.innerHTML = limitKeys.length
+      ? limitKeys.map(cat => `
+          <li>
+            <span class="lim-cat">${esc(cat)}</span>
+            <span class="ent-right">
+              <span class="lim-amt">${fmt(limits[cat])} / mo</span>
+              <button class="del" title="Remove limit" data-cat="${esc(cat)}">✕</button>
+            </span>
+          </li>`).join("")
+      : `<div class="limits-empty">No limits set. Add one to get warnings.</div>`;
+
+    // Entry list (newest first)
+    const list = $("entries");
+    list.innerHTML = entries.length
+      ? [...entries].reverse().map(e => `
+          <li>
+            <div class="ent-left">
+              <div class="desc">${esc(e.desc)}</div>
+              <div class="cat">${esc(e.category)}</div>
+            </div>
+            <div class="ent-right">
+              <span class="amt ${e.type === "income" ? "in" : "out"}">
+                ${e.type === "income" ? "+" : "−"}${fmt(e.amount)}
+              </span>
+              <button class="del" title="Delete" onclick="remove(${e.id})">✕</button>
+            </div>
+          </li>`).join("")
+      : `<li class="empty">No entries yet. Add one above.</li>`;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  window.remove = remove;
+  render();
+</script>
+</body>
+</html>
